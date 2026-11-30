@@ -5,3 +5,12 @@ server/data.db-journal
 server/data.db-wal
 server/data.db-shm
 .env
+.env.*
+
+# Arquivos locais / temporários
+.claude/settings.local.json
+.playwright-mcp/
+/*.png
+/*.webp
+client/.err
+client/.json

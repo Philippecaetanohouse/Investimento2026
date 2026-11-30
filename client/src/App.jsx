@@ -299,8 +299,12 @@ function Dashboard({ user, onLogout }) {
   const mesEmFoco = anoEhAtual
     ? porMes.find((m) => m.key === mesAtualKey) || { key: mesAtualKey, name: monthLabel(mesAtualKey), value: 0 }
     : porMes[porMes.length - 1] || null;
-  // Série do gráfico com todos os meses (até o atual, no ano corrente), para os meses sem aporte aparecerem
-  const ultimoMesDoGrafico = anoEhAtual ? hoje.getMonth() + 1 : porMes.length ? 12 : 0;
+  // Série do gráfico com todos os meses (até o atual, no ano corrente), para os meses sem aporte aparecerem.
+  // Aportes com data futura (ex.: agendados para o mês seguinte) também estendem o gráfico.
+  const ultimoMesComAporteNum = porMes.length ? Number(porMes[porMes.length - 1].key.slice(5, 7)) : 0;
+  const ultimoMesDoGrafico = anoEhAtual
+    ? Math.max(hoje.getMonth() + 1, ultimoMesComAporteNum)
+    : porMes.length ? 12 : 0;
   const porMesCompleto = Array.from({ length: ultimoMesDoGrafico }, (_, i) => {
     const key = `${anoSelecionado}-${String(i + 1).padStart(2, "0")}`;
     return porMes.find((m) => m.key === key) || { key, name: monthLabel(key), value: 0 };
