@@ -52,6 +52,11 @@ async function exportarExtratoExcel(entries) {
   }).toFile(`extrato-lancamentos-${hoje}.xlsx`);
 }
 
+// Venda: recebido (|valorPago| × quantidade) menos o custo que saiu da posição (valorReinvestido é negativo)
+function resultadoDaVenda(e) {
+  return Math.abs(Number(e.valorPago)) * Number(e.quantidade) + Number(e.valorReinvestido);
+}
+
 const GRID_COLUNAS =
   "minmax(85px, 0.85fr) minmax(110px, 1.1fr) minmax(85px, 0.85fr) minmax(100px, 1fr) minmax(75px, 0.75fr) minmax(105px, 1.05fr) minmax(115px, 1.15fr) 55px";
 
@@ -198,6 +203,7 @@ export function LancamentosTab({
           isEdit={!!form.id}
           ativosList={ativosList}
           saving={saving}
+          entries={sortedEntries}
         />
       )}
 
@@ -297,9 +303,24 @@ export function LancamentosTab({
                         background: "rgba(235, 138, 122, 0.12)",
                       }}
                     >
-                      Saque
+                      Venda
                     </span>
                   ) : null}
+                  {e.saque && e.tipo !== "Renda Fixa"
+                    ? (() => {
+                        const resultado = resultadoDaVenda(e);
+                        return (
+                          <span
+                            className="num"
+                            title="Resultado da venda: valor recebido − custo (preço médio)"
+                            style={{ fontSize: 12, color: resultado >= 0 ? PALETTE.emerald : PALETTE.crimsonText }}
+                          >
+                            {resultado >= 0 ? "+" : ""}
+                            {formatBRL(resultado)}
+                          </span>
+                        );
+                      })()
+                    : null}
                 </div>
                 <div className="num" style={{ textAlign: "right" }}>
                   {formatBRL(e.valorPago)}

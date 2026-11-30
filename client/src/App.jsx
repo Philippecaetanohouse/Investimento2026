@@ -187,8 +187,9 @@ function Dashboard({ user, onLogout }) {
       quantidade: isRendaFixa ? 1 : parseNumBR(form.quantidade) || 0,
       rentabilidade: parseNumBR(form.rentabilidade) || 0,
       valorReinvestido: parseNumBR(form.valorReinvestido) || 0,
-      estaReinvestido: !isRendaFixa && form.estaReinvestido === "Sim",
-      saque: isRendaFixa && form.saque === "Sim",
+      // Venda (aba "Venda" do formulário; na Renda Fixa faz o papel do antigo Saque)
+      saque: form.saque === "Sim",
+      estaReinvestido: !isRendaFixa && form.saque !== "Sim" && form.estaReinvestido === "Sim",
     };
 
     setSaving(true);
@@ -248,7 +249,10 @@ function Dashboard({ user, onLogout }) {
     entriesDoAno.forEach((e) => {
       map[e.tipo] = (map[e.tipo] || 0) + e.valorReinvestido;
     });
-    return Object.entries(map).map(([name, value]) => ({ name, value }));
+    // Classes zeradas por vendas não aparecem
+    return Object.entries(map)
+      .map(([name, value]) => ({ name, value }))
+      .filter((d) => d.value > 0.005);
   }, [entriesDoAno]);
 
   const porAtivo = useMemo(() => {
@@ -256,8 +260,10 @@ function Dashboard({ user, onLogout }) {
     entriesDoAno.forEach((e) => {
       map[e.nivel] = (map[e.nivel] || 0) + e.valorReinvestido;
     });
+    // Ativos vendidos por completo (posição zerada) não aparecem
     return Object.entries(map)
       .map(([name, value]) => ({ name, value }))
+      .filter((d) => d.value > 0.005)
       .sort((a, b) => b.value - a.value);
   }, [entriesDoAno]);
 

@@ -57,6 +57,41 @@ function toEntryRow(body, id) {
   };
 }
 
+const EPS = 1e-9;
+
+function fmtQtd(n) {
+  return Number(n.toFixed(8)).toLocaleString("pt-BR", { maximumFractionDigits: 8 });
+}
+
+// Venda (exceto Renda Fixa): o que sai da posição é o CUSTO das cotas vendidas (preço médio × quantidade),
+// não o valor recebido. O valor recebido fica em valorPago (negativo) × quantidade; a diferença é o lucro.
+// Lança um erro com status 400 se a quantidade vendida for maior que a posição na data.
+async function aplicarCustoDaVenda(row, userId) {
+  if (!row.saque || row.tipo === "Renda Fixa") return row;
+  if (!(row.quantidade > 0)) throw Object.assign(new Error("Informe a quantidade vendida."), { status: 400 });
+
+  const result = await db.execute({
+    sql: "SELECT quantidade, valorReinvestido, saque FROM entries WHERE userId = ? AND nivel = ? AND id <> ? AND data <= ?",
+    args: [userId, row.nivel, row.id, row.data],
+  });
+  let qtd = 0;
+  let custo = 0;
+  for (const e of result.rows) {
+    qtd += Number(e.saque) ? -Number(e.quantidade) : Number(e.quantidade);
+    custo += Number(e.valorReinvestido);
+  }
+  if (row.quantidade > qtd + EPS) {
+    const msg =
+      qtd <= EPS
+        ? `Você não tem cotas de ${row.nivel} em ${row.data.split("-").reverse().join("/")}.`
+        : `Você tem ${fmtQtd(qtd)} cota${qtd > 1 ? "s" : ""} de ${row.nivel} nessa data; não dá para vender ${fmtQtd(row.quantidade)}.`;
+    throw Object.assign(new Error(msg), { status: 400 });
+  }
+  const vendeTudo = Math.abs(row.quantidade - qtd) < EPS;
+  const custoVendido = vendeTudo ? custo : (custo / qtd) * row.quantidade;
+  return { ...row, valorReinvestido: -Math.round(custoVendido * 100) / 100 };
+}
+
 function rowValues(row) {
   return ALL_COLUMNS.map((c) => row[c]);
 }
@@ -89,7 +124,13 @@ router.post(
     }
     if (!data) return res.status(400).json({ error: "Informe a data." });
 
-    const row = { ...toEntryRow(req.body, randomUUID()), userId: req.user.id };
+    let row;
+    try {
+      row = await aplicarCustoDaVenda({ ...toEntryRow(req.body, randomUUID()), userId: req.user.id }, req.user.id);
+    } catch (e) {
+      if (e.status === 400) return res.status(400).json({ error: e.message });
+      throw e;
+    }
     await db.execute({ sql: INSERT_SQL, args: rowValues(row) });
     res.status(201).json(row);
   })
@@ -104,7 +145,13 @@ router.put(
     });
     if (existing.rows.length === 0) return res.status(404).json({ error: "Lançamento não encontrado." });
 
-    const row = { ...toEntryRow(req.body, req.params.id), userId: req.user.id };
+    let row;
+    try {
+      row = await aplicarCustoDaVenda({ ...toEntryRow(req.body, req.params.id), userId: req.user.id }, req.user.id);
+    } catch (e) {
+      if (e.status === 400) return res.status(400).json({ error: e.message });
+      throw e;
+    }
     const updateValues = COLUMNS.filter((c) => c !== "id").map((c) => row[c]);
     await db.execute({ sql: UPDATE_SQL, args: [...updateValues, row.id, req.user.id] });
     res.json(row);
