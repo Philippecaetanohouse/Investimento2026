@@ -71,15 +71,19 @@ async function aplicarCustoDaVenda(row, userId) {
   if (!(row.quantidade > 0)) throw Object.assign(new Error("Informe a quantidade vendida."), { status: 400 });
 
   const result = await db.execute({
-    sql: "SELECT quantidade, valorReinvestido, saque FROM entries WHERE userId = ? AND nivel = ? AND id <> ? AND data <= ?",
+    sql: "SELECT tipo, quantidade, valorReinvestido, saque FROM entries WHERE userId = ? AND nivel = ? AND id <> ? AND data <= ? ORDER BY data",
     args: [userId, row.nivel, row.id, row.data],
   });
   let qtd = 0;
   let custo = 0;
+  let tipoDaPosicao = null;
   for (const e of result.rows) {
     qtd += Number(e.saque) ? -Number(e.quantidade) : Number(e.quantidade);
     custo += Number(e.valorReinvestido);
+    if (!Number(e.saque)) tipoDaPosicao = e.tipo;
   }
+  // A venda herda a classe das compras do ativo (evita, por exemplo, vender um FII como ETF)
+  if (tipoDaPosicao && tipoDaPosicao !== "Renda Fixa") row = { ...row, tipo: tipoDaPosicao };
   if (row.quantidade > qtd + EPS) {
     const msg =
       qtd <= EPS

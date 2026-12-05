@@ -244,16 +244,17 @@ function Dashboard({ user, onLogout }) {
     [entries, anoSelecionado]
   );
 
-  const porTipo = useMemo(() => {
+  // Classe de cada ativo = classe da compra mais recente. Uma venda lançada com a classe errada
+  // (ex.: FII vendido como ETF) não pode tirar valor de outra classe.
+  const classePorAtivo = useMemo(() => {
     const map = {};
-    entriesDoAno.forEach((e) => {
-      map[e.tipo] = (map[e.tipo] || 0) + e.valorReinvestido;
-    });
-    // Classes zeradas por vendas não aparecem
-    return Object.entries(map)
-      .map(([name, value]) => ({ name, value }))
-      .filter((d) => d.value > 0.005);
-  }, [entriesDoAno]);
+    [...entries]
+      .sort((a, b) => a.data.localeCompare(b.data))
+      .forEach((e) => {
+        if (!e.saque || !map[e.nivel]) map[e.nivel] = e.tipo;
+      });
+    return map;
+  }, [entries]);
 
   const porAtivo = useMemo(() => {
     const map = {};
@@ -266,6 +267,16 @@ function Dashboard({ user, onLogout }) {
       .filter((d) => d.value > 0.005)
       .sort((a, b) => b.value - a.value);
   }, [entriesDoAno]);
+
+  // "Por classe" é o agrupamento do "Por ativo", então os dois gráficos sempre fecham a mesma soma
+  const porTipo = useMemo(() => {
+    const map = {};
+    porAtivo.forEach((a) => {
+      const tipo = classePorAtivo[a.name] || "Outro";
+      map[tipo] = (map[tipo] || 0) + a.value;
+    });
+    return Object.entries(map).map(([name, value]) => ({ name, value }));
+  }, [porAtivo, classePorAtivo]);
 
   const porAno = useMemo(() => {
     const map = { ...HISTORICO_ANOS_ANTERIORES };
